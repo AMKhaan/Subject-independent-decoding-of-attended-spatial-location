@@ -44,3 +44,119 @@
     deep lateral causal seed 4: 64.56%  (102 s, cuda)
   HemoNet causal         64.68 +/- 1.43 (sd over 5 seeds)
 wrote diagnostics/normalisation-overt.log, .png, .json
+
+##### normalisation_check.py  2026-11-16 17:57  data=D:/fnirs_project_2026-09-20/Extra/Extra/derived/ds007738/overt  warm-up W=20 trials  primary=causal  deep=False
+
+=== lateral  chance 50.0%  test trials (correct, after the first 20): 999, same for every scheme ===
+  model                           transductive                  prefix                  causal                    none
+  Logistic (L2)             67.15 [62.0, 72.5]      68.58 [63.2, 74.2]      66.91 [61.9, 72.5]      59.63 [54.9, 66.0]
+  LDA (Ledoit-Wolf)         64.60 [60.0, 70.0]      64.78 [59.9, 70.8]      64.11 [58.8, 70.1]      59.71 [55.4, 66.1]
+  Logistic (L2)        prefix   - transductive =  +1.42 pp  (Wilcoxon p = 0.1228)
+  Logistic (L2)        causal   - transductive =  -0.25 pp  (Wilcoxon p = 0.9851)
+  Logistic (L2)        none     - transductive =  -7.53 pp  (Wilcoxon p = 0.0055)
+  LDA (Ledoit-Wolf)    prefix   - transductive =  +0.17 pp  (Wilcoxon p = 0.4924)
+  LDA (Ledoit-Wolf)    causal   - transductive =  -0.50 pp  (Wilcoxon p = 0.9353)
+  LDA (Ledoit-Wolf)    none     - transductive =  -4.89 pp  (Wilcoxon p = 0.0061)
+    permutations 208/1000
+    permutations 216/1000
+    permutations 224/1000
+    permutations 232/1000
+    permutations 240/1000
+    permutations 248/1000
+    permutations 256/1000
+    permutations 264/1000
+    permutations 272/1000
+    permutations 280/1000
+    permutations 288/1000
+    permutations 296/1000
+    permutations 304/1000
+    permutations 312/1000
+    permutations 320/1000
+    permutations 328/1000
+    permutations 336/1000
+    permutations 344/1000
+    permutations 352/1000
+    permutations 360/1000
+    permutations 368/1000
+    permutations 376/1000
+    permutations 384/1000
+    permutations 392/1000
+    permutations 400/1000
+    permutations 408/1000
+    permutations 416/1000
+    permutations 424/1000
+    permutations 432/1000
+    permutations 440/1000
+    permutations 448/1000
+    permutations 456/1000
+    permutations 464/1000
+    permutations 472/1000
+    permutations 480/1000
+    permutations 488/1000
+    permutations 496/1000
+    permutations 504/1000
+    permutations 512/1000
+    permutations 520/1000
+    permutations 528/1000
+    permutations 536/1000
+    permutations 544/1000
+    permutations 552/1000
+    permutations 560/1000
+    permutations 568/1000
+    permutations 576/1000
+    permutations 584/1000
+    permutations 592/1000
+    permutations 600/1000
+    permutations 608/1000
+    permutations 616/1000
+    permutations 624/1000
+    permutations 632/1000
+    permutations 640/1000
+    permutations 648/1000
+    permutations 656/1000
+    permutations 664/1000
+    permutations 672/1000
+    permutations 680/1000
+    permutations 688/1000
+    permutations 696/1000
+    permutations 704/1000
+    permutations 712/1000
+    permutations 720/1000
+    permutations 728/1000
+    permutations 736/1000
+    permutations 744/1000
+    permutations 752/1000
+    permutations 760/1000
+    permutations 768/1000
+    permutations 776/1000
+    permutations 784/1000
+    permutations 792/1000
+    permutations 800/1000
+    permutations 808/1000
+    permutations 816/1000
+    permutations 824/1000
+    permutations 832/1000
+    permutations 840/1000
+    permutations 848/1000
+    permutations 856/1000
+    permutations 864/1000
+    permutations 872/1000
+    permutations 880/1000
+    permutations 888/1000
+    permutations 896/1000
+    permutations 904/1000
+    permutations 912/1000
+    permutations 920/1000
+    permutations 928/1000
+    permutations 936/1000
+    permutations 944/1000
+    permutations 952/1000
+    permutations 960/1000
+    permutations 968/1000
+    permutations 976/1000
+    permutations 984/1000
+    permutations 992/1000
+    permutations 1000/1000
+  permutation, causal / logistic: observed 66.91%, null mean 49.87%, 95th 53.55%, p = 0.0010  (floor)
+  causal / logistic, per subject: sub-01 59.0%, sub-02 60.0%, sub-03 50.0%, sub-04 53.1%, sub-05 57.9%, sub-10 82.4%*, sub-12 66.7%, sub-13 74.4%*, sub-14 63.2%, sub-15 61.5%, sub-18 78.4%*, sub-20 59.5%, sub-22 60.0%, sub-23 70.0%, sub-24 100.0%, sub-25 51.3%, sub-28 80.0%, sub-29 33.3%, sub-30 85.0%*, sub-31 66.7%, sub-32 62.5%, sub-33 78.9%*, sub-34 80.0%*, sub-35 67.5%, sub-39 47.4%, sub-41 96.9%*, sub-44 50.0%, sub-46 67.5%, sub-47 77.5%*   -> 8/29 significant after Holm
+wrote results/ds007738/normalisation_check/ds007738_overt_normalisation_check.log, plots/ds007738/normalisation_check/ds007738_overt_normalisation_check.png, results/ds007738/normalisation_check/ds007738_overt_normalisation_check.json

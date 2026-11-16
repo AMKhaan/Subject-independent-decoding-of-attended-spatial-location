@@ -27,7 +27,7 @@ montage check -- what the probe geometry allows across subjects
    dropped by index matching: S8-D17 at (125.0, -31.0) mm (R-STG); numbered S8-D19 in Experiment08
    -> index matching silently drops the superior temporal channels: the only
       auditory-cortex coverage in an auditory-attention task. build_dataset_v2.py
-      --by-position recovers them (data_v2_30ch/).
+      --by-position recovers them (derived/ds004830/v2_30ch/).
 
 3. region of each shared channel (clusters named as Ning et al. name the targets)
    L-FEF  10: S1-D1 S1-D2 S1-D3 S1-D4 S2-D1 S2-D2 S3-D3 S3-D4 S3-D5 S3-D6
@@ -36,4 +36,4 @@ montage check -- what the probe geometry allows across subjects
    R-IPS   4: S10-D13 S10-D15 S12-D13 S12-D15
    hemisphere split: 14 left, 14 right, mirrored about x = 0
 
-wrote diagnostics/montage.log, montage.png
+wrote results/ds004830/check_montage/ds004830_check_montage.log, plots/ds004830/check_montage/ds004830_check_montage.png

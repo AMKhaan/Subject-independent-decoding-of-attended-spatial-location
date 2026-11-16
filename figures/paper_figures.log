@@ -1,4 +1,4 @@
-paper figures -> ../../manuscript_v2_jne/figures
+paper figures -> ../figures
 
 Fig design  datasets, trial timeline and the three evaluation schemes
   ds004830 screens (-45, 0, 45) deg, cue->movie 3.19 s; ds007738 screens (-30, 30) deg, cue 2 s + movie 3 s; analysis window 0-12 s
@@ -65,10 +65,13 @@ Fig 3  realistic zero-shot and Ning et al.
 
 Fig 4  calibration curve
   source: results/ds004830/calibration_curve/ds004830_v2_3class_calibration_curve_summary.json
+  source: results/ds004830/calibration_curve/ds004830_v2_3class_calibration_curve.log
+  calnorm - within_lr (Wilcoxon, two-sided, uncorrected over k): k=6 p=0.0703, k=12 p=0.6377, k=21 p=0.8311, k=30 p=0.7646
   pooled_calnorm: k=0 39.1, k=6 45.8, k=12 50.2, k=21 52.5, k=30 54.4
   pooled_bal: k=0 45.5, k=6 48.6, k=12 51.4, k=21 53.9, k=30 56.4
   within_lr: k=6 42.1, k=12 48.6, k=21 52.2, k=30 54.9
   deep_finetune: k=0 42.2, k=6 47.4, k=12 51.9, k=21 54.6, k=30 56.2
+  significant k marked: none (k tested: 6, 12, 21, 30)
   -> fig5_calibration.png / .pdf
 
 Fig 5  physiology
@@ -85,6 +88,7 @@ Fig 6  second dataset (ds007738): replication, calibration, eye-movement control
   source: results/ds007738/bootstrap_ci/ds007738_overt_bootstrap_ci.json
   source: results/ds007738/normalisation_check/ds007738_overt_normalisation_check.json
   source: results/ds007738/calibration_curve/ds007738_overt_lateral_calibration_curve_summary.json
+  source: results/ds007738/calibration_curve/ds007738_overt_lateral_calibration_curve.log
   source: results/ds007738/control_eye_movement/ds007738_control_eye_movement.json
   ds004830 within: 78.67% [68.5, 86.8]
   ds004830 LOSO: 62.17% [53.6, 70.8]
@@ -92,10 +96,12 @@ Fig 6  second dataset (ds007738): replication, calibration, eye-movement control
   ds007738 within: 72.48% [66.6, 78.1]
   ds007738 LOSO: 65.71% [60.3, 71.2]
   ds007738 causal zero-shot: 66.91% [61.9, 72.5]
+  calibration calnorm - within_lr (Wilcoxon, two-sided, uncorrected over k): k=4 p=0.0051, k=8 p=0.0018, k=14 p=0.0192, k=20 p=0.0214, k=26 p=0.1263
   calibration pooled_calnorm: k=0 57.7, k=4 60.9, k=8 65.7, k=14 68.2, k=20 69.8, k=26 71.3
   calibration pooled_bal: k=0 66.5, k=4 67.9, k=8 68.9, k=14 70.2, k=20 71.3, k=26 72.0
   calibration within_lr: k=4 55.9, k=8 59.6, k=14 63.7, k=20 66.4, k=26 68.9
   calibration deep_finetune: k=0 63.9, k=4 61.8, k=8 63.5, k=14 65.7, k=20 67.8, k=26 68.9
+  calibration significant k marked: 4, 8, 14, 20 (k tested: 4, 8, 14, 20, 26)
   control within overt (matched n): 66.14% [62.6, 70.2]
   control within eye: 68.75% [64.1, 73.7]
   control within covert (matched n): 55.78% [52.9, 59.1]
@@ -125,10 +131,5 @@ Fig S7  deep vs classical, identical trials
   loso GRU+Attention: 42.06 +/- 1.60
   -> figS7_deep_vs_classical.png / .pdf
 
-supplementary figures copied from plots/ (each made by its own script):
-  figS1_montage.png <- plots/ds004830/check_montage/ds004830_check_montage.png
-  figS2_stg_channels.png <- plots/ds004830/plot_diagnostics/ds004830_v2_plot_diagnostics_channels_28_vs_30.png
-  figS3_onset_anchor.png <- plots/ds004830/check_onset_anchor/ds004830_v2_check_onset_anchor.png
-  figS4_ning_pipeline.png <- plots/ds004830/plot_diagnostics/ds004830_v2_plot_diagnostics_ning.png
-  figS5_protocol_ablation.png <- plots/ds004830/plot_diagnostics/ds004830_v2_plot_diagnostics_ablation.png
-  figS6_roi_features.png <- plots/ds004830/plot_diagnostics/ds004830_v2_plot_diagnostics_roi_features.png
+figures S1-S6 are not written here: run supp_figures.py, which draws them in this
+same style at 300 dpi and writes supp_figures.log beside this log.

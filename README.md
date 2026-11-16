@@ -88,12 +88,15 @@ v2.0.0 events, a shuffled-onset control and a global lag sweep.
 
 Cite the archived release, not this URL. The concept DOI
 [10.5281/zenodo.22911029](https://doi.org/10.5281/zenodo.22911029) always resolves to the
-newest version; the version archived for the paper is
-[10.5281/zenodo.22911030](https://doi.org/10.5281/zenodo.22911030) (v1.0.0).
+newest version and is the one to cite:
 
 > Khan A M, Nasir B and Khan H M 2026 *Analysis code for subject-independent decoding of
-> attended spatial location from fNIRS* (v1.0.0). Zenodo.
-> https://doi.org/10.5281/zenodo.22911030
+> attended spatial location from fNIRS*. Zenodo.
+> https://doi.org/10.5281/zenodo.22911029
+
+The version archived at submission of the manuscript is
+[10.5281/zenodo.22911030](https://doi.org/10.5281/zenodo.22911030) (v1.0.0); the current
+version is v1.1.0.
 
 Machine-readable metadata is in [`CITATION.cff`](CITATION.cff).
 

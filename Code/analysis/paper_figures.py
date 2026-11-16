@@ -23,7 +23,9 @@ Paper numbering (function names are historical):
   Fig 6  fig5  physiology: time-resolved accuracy, region importance, activation patterns
   Fig 7  fig6  ds007738: 2-class replication, calibration curve, eye-movement control
   Fig S7 figS1 deep vs classical on identical trials
-  Fig S1-S6 copied from plots/ (montage, STG, onset anchor, Ning pipeline, ablation, ROI)
+  Fig S1-S6 are drawn by supp_figures.py, in the same house style and at the same 300 dpi
+  (montage, STG, onset anchor, Ning pipeline, ablation, ROI). This script used to copy the
+  150 dpi screen versions out of plots/ instead; run supp_figures.py after this one.
 
 Inputs are read from results/ and plots/ (see layout.py). Output: manuscript/figures/
 (git-excluded) as 300 dpi PNG and vector PDF, plus paper_figures.log listing each
@@ -33,10 +35,11 @@ Usage:  python paper_figures.py [--out ../../manuscript/figures]
 """
 
 import argparse
+import io
 import json
 import os
 import re
-import shutil
+import struct
 import sys
 
 import numpy as np
@@ -73,15 +76,69 @@ def setup():
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     plt.rcParams.update({"font.size": 9, "axes.titlesize": 9, "axes.labelsize": 9,
-                         "legend.fontsize": 7.5, "xtick.labelsize": 8, "ytick.labelsize": 8,
+                         "legend.fontsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8,
                          "axes.spines.top": False, "axes.spines.right": False,
                          "pdf.fonttype": 42, "font.family": "DejaVu Sans"})
     return plt
 
 
-def save(fig, out, name, log):
+# The IOP text block is 153 mm wide, and every figure is included at \textwidth (Fig. 5 at
+# 0.75\textwidth). Matplotlib font sizes are absolute points, so a canvas wider than the
+# printed width shrinks the lettering: a 9 pt label on a 9 in canvas lands at 6 pt on the
+# page. fit() rescales the canvas to the width it is printed at, keeping the aspect ratio,
+# so the sizes set in setup() are the sizes the reader sees (IOP asks for 8-12 pt).
+TEXT_W = 6.02                                      # 153 mm in inches
+
+
+def fit(fig, frac=1.0):
+    target = TEXT_W * frac
+    w, h = fig.get_size_inches()
+    fig.set_size_inches(target, h * target / w)
+    for _ in range(8):                             # savefig crops tight, and text drawn
+        fig.canvas.draw()                          # outside the axes widens that crop, so
+        bb = fig.get_tightbbox(fig.canvas.get_renderer())   # close the gap iteratively
+        err = bb.width - target
+        w, h = fig.get_size_inches()
+        if abs(err) < 0.01 or w - err < 0.7 * target:
+            break
+        fig.set_size_inches(w - err, h * (w - err) / w)
+    return fig
+
+
+def measure(fig, dpi=300):
+    """The width the tight crop really produces, in inches.
+
+    get_tightbbox() is not what savefig's own bbox pass arrives at -- Fig 1 was measured at
+    6.02 in by fit() and written at 6.16 -- and on the panels that set an equal aspect the
+    answer even moves with dpi, because the aspect is applied to a box rounded to whole
+    pixels and the titles then overhang by a different amount. So measure by throwing away
+    a render at the dpi the figure is actually written at, reading the PNG header for the
+    pixel width. A PDF of the same figure comes out within 0.02 in of that.
+    """
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
+    return struct.unpack(">I", buf.getvalue()[16:20])[0] / float(dpi)
+
+
+def save(fig, out, name, log, frac=1.0):
+    target = TEXT_W * frac
+    fit(fig, frac)
+    best = None
+    for _ in range(6):                             # close the gap on what is really written
+        w, h = fig.get_size_inches()
+        err = measure(fig) - target
+        if best is None or abs(err) < best[0]:
+            best = (abs(err), w, h)
+        if abs(err) < 0.02:
+            break
+        fig.set_size_inches(w - err, h * (w - err) / w)
+    else:                                          # the aspect-driven overhang can hop about,
+        fig.set_size_inches(best[1], best[2])      # so fall back on the closest size tried
     for ext in ("png", "pdf"):
-        fig.savefig(os.path.join(out, f"{name}.{ext}"), dpi=300, bbox_inches="tight")
+        # pad_inches defaults to 0.1, which would add 5 mm to a canvas fit() has just
+        # sized to the 153 mm text block, shrinking every label by 3% on the page
+        fig.savefig(os.path.join(out, f"{name}.{ext}"), dpi=300, bbox_inches="tight",
+                    pad_inches=0.01)
     log(f"  -> {name}.png / .pdf\n")
 
 
@@ -100,15 +157,17 @@ def src(log, *paths):
 #   ds004830: screens at 0 and +/-45 deg, cue 2 s, movie 3 s, questions <= 25 s, rest
 #             14-16 s (Ning et al. 2024, Fig 1); cue leads the movie by CUE_LEAD s (our
 #             measurement, results/ds004830/check_onset_anchor/).
-#   ds007738: screens at +/-30 deg (Duwadi et al. 2026); events.tsv duration 5 s = cue 2 s +
-#             movie 3 s, trials ~20 s apart; covert = audio only, central fixation;
-#             visualorient = eye orienting only (dataset README).
+#   ds007738: movie screens at +/-30 deg plus a fixation screen straight ahead (Duwadi et al.
+#             2026); events.tsv duration 5 s = cue 2 s + movie 3 s, trials ~20 s apart;
+#             covert = audio cue only, gaze held on the centre crosshair; visualorient =
+#             eye orienting only, no audio or video stimuli, so no cue symbol is drawn.
 #   analysis window: decode.BINS, 0-12 s in six 2 s bins.
 D30_ANG, D38_ANG = (-45, 0, 45), (-30, 30)
 C_TRAIN, C_TEST, C_CAL = "#1f5fa8", "#ffffff", "#c0502a"
 
 
-def _room(ax, angles, cued, movies=True, gaze=None, fix=False, title="", cue="cross"):
+def _room(ax, angles, cued, movies=True, gaze=None, fix=False, title="", cue="cross",
+          centre=False):
     """Top-down view: listener at the origin facing +y, screens on a unit arc."""
     import numpy as np
     ax.set_aspect("equal")
@@ -128,6 +187,8 @@ def _room(ax, angles, cued, movies=True, gaze=None, fix=False, title="", cue="cr
         elif a == cued and cue == "sound":              # covert task: the cue is a sound
             ax.text(cx * 0.78, cy * 0.78, ")))", fontsize=8, color="#222222",
                     ha="center", va="center", rotation=np.rad2deg(-t) + 90)
+    if centre:                                         # fixation screen straight ahead
+        ax.plot([-0.14, 0.14], [1.0, 1.0], lw=3, color="#c8c8c8", solid_capstyle="butt")
     if fix:
         ax.plot(0, 1.0, marker="+", ms=8, mew=1.5, color="#222222")
     ax.add_patch(plt_circle((0, 0), 0.15, "#dddddd", ec="#222222"))
@@ -157,8 +218,8 @@ def _timeline(ax, y, label, cue, movie, rest_note):
     ax.add_patch(Rectangle((movie[1] + 0.3, y - h / 2), 13.7 - movie[1], h, fc="#eeeeee",
                            ec="#9a9a9a", lw=0.6))
     ax.text((movie[1] + 14) / 2, y, f"questions, then rest ({rest_note})", ha="center",
-            va="center", fontsize=7.5, color="#444444")
-    ax.text(-2.3, y, label, ha="right", va="center", fontsize=7.5)
+            va="center", fontsize=8, color="#444444")
+    ax.text(-2.3, y, label, ha="right", va="center", fontsize=8)
 
 
 def _people(ax, x0, y, n, fc, hatch=None, r=0.16, gap=0.42):
@@ -182,11 +243,11 @@ def fig_design(plt, out, log):
     pm = "\N{PLUS-MINUS SIGN}"
     _room(a, D30_ANG, cued=-45, gaze=-45,
           title=f"ds004830, n = 12\novert attention\nscreens 0{deg}, {pm}45{deg}")
-    for j, (kw, t) in enumerate(((dict(movies=True, gaze=-30),
+    for j, (kw, t) in enumerate(((dict(movies=True, gaze=-30, centre=True),
                                   f"ds007738, n = 29\novert attention\nscreens {pm}30{deg}"),
-                                 (dict(movies=False, gaze=None, fix=True, cue="sound"),
+                                 (dict(movies=False, gaze=None, fix=True, cue="sound", centre=True),
                                   "ds007738\ncovert attention\n(sound cue, eyes fixed)"),
-                                 (dict(movies=False, gaze=-30),
+                                 (dict(movies=False, gaze=-30, cue="none", centre=True),
                                   "ds007738\neye movement only\n(no stimuli)"))):
         ax = fig.add_subplot(gs[0, j + 1])
         _room(ax, D38_ANG, cued=-30, title=t, **kw)
@@ -218,33 +279,37 @@ def fig_design(plt, out, log):
             (0.35, "calibration",
              "everyone else + k labelled trials\nfrom the new person; test on the rest")]
     for y, name, note in rows:
-        d.text(0.0, y, name, ha="left", va="center", fontsize=7.5, fontweight="bold")
-        d.text(7.35, y, note, ha="left", va="center", fontsize=7.5, color="#444444")
+        d.text(0.0, y, name, ha="left", va="center", fontsize=8, fontweight="bold")
+        d.text(7.35, y, note, ha="left", va="center", fontsize=8, color="#444444")
+    # The diagram column starts at DX, not hard against the labels: "subject-independent"
+    # is the longest of them and reaches x = 2.94 once the figure has been resized to the
+    # text width, which the first icon used to sit on. Measure after save(), not before.
+    DX = 3.30
     # within: one person, trial blocks split into train (filled) and test (hatched)
-    _people(d, 2.75, 2.75, 1, C_TRAIN)
+    _people(d, DX, 2.75, 1, C_TRAIN)
     for i in range(5):
-        d.add_patch(plt_rect(3.3 + i * 0.62, 2.55, 0.5, 0.36,
+        d.add_patch(plt_rect(DX + 0.55 + i * 0.62, 2.55, 0.5, 0.36,
                              C_TEST if i == 2 else C_TRAIN, "////" if i == 2 else None))
     # zero-shot: N-1 people train, one new person test
-    _people(d, 2.75, 1.55, 5, C_TRAIN)
-    d.annotate("", xy=(5.45, 1.55), xytext=(4.75, 1.55),
+    _people(d, DX, 1.55, 5, C_TRAIN)
+    d.annotate("", xy=(DX + 2.70, 1.55), xytext=(DX + 2.00, 1.55),
                arrowprops=dict(arrowstyle="-|>", color="#222222", lw=1))
-    _people(d, 5.85, 1.55, 1, C_TEST, hatch="////")
-    d.text(5.85, 1.08, "new", ha="center", va="top", fontsize=7.5)
+    _people(d, DX + 3.10, 1.55, 1, C_TEST, hatch="////")
+    d.text(DX + 3.10, 1.08, "new", ha="center", va="top", fontsize=8)
     # calibration: N-1 people + k trials from the new person
-    _people(d, 2.75, 0.35, 5, C_TRAIN)
-    d.text(4.83, 0.35, "+", ha="center", va="center", fontsize=11)
-    d.add_patch(plt_rect(5.02, 0.2, 0.45, 0.32, C_CAL, None))
-    d.text(5.24, 0.12, "k trials", ha="center", va="top", fontsize=7.5)
-    d.annotate("", xy=(5.72, 0.35), xytext=(5.5, 0.35),
+    _people(d, DX, 0.35, 5, C_TRAIN)
+    d.text(DX + 2.08, 0.35, "+", ha="center", va="center", fontsize=11)
+    d.add_patch(plt_rect(DX + 2.27, 0.2, 0.45, 0.32, C_CAL, None))
+    d.text(DX + 2.49, 0.12, "k trials", ha="center", va="top", fontsize=8)
+    d.annotate("", xy=(DX + 2.97, 0.35), xytext=(DX + 2.75, 0.35),
                arrowprops=dict(arrowstyle="-|>", color="#222222", lw=1))
-    _people(d, 6.05, 0.35, 1, C_TEST, hatch="////")
+    _people(d, DX + 3.30, 0.35, 1, C_TEST, hatch="////")
     # legend
     for x, fc, h, lab in ((1.6, C_TRAIN, None, "training data"),
                           (4.0, C_TEST, "////", "test data"),
                           (5.9, C_CAL, None, "new person's calibration trials")):
         d.add_patch(plt_rect(x, -0.7, 0.3, 0.2, fc, h))
-        d.text(x + 0.38, -0.6, lab, va="center", fontsize=7.5)
+        d.text(x + 0.38, -0.6, lab, va="center", fontsize=8)
     # panel letters in figure coordinates: (a), (c), (d) share one left edge, (b) sits over
     # its own column, and (a)/(b) clear the three-line panel titles
     for ax_, s, dy in ((a, "a", 0.075), (b, "b", 0.075), (t, "c", 0.01), (d, "d", -0.01)):
@@ -285,7 +350,7 @@ def fig1(plt, out, log):
     for x0, lab, c, ha, dx in ((0, "cue onset\n(official v2.0.0 onset)", "#1f5fa8", "right", -0.12),
                                (CUE_LEAD, "movie onset\n(+3.19 s, sd 48 ms)", "#c0502a", "left", 0.12)):
         ax.plot([x0, x0], [-0.25, 0.35], color=c, lw=2.2)
-        ax.text(x0 + dx, 0.2, lab, fontsize=7.5, color=c, va="center", ha=ha)
+        ax.text(x0 + dx, 0.2, lab, fontsize=8, color=c, va="center", ha=ha)
     ax.axhline(0, xmin=0.02, xmax=0.98, color="k", lw=0.6)
     ax.axvspan(-2, 12, ymin=0.05, ymax=0.18, color="#1f5fa8", alpha=0.25)
     ax.text(5, -0.43, "analysis epoch -2 to +12 s (baseline -2 to 0 s)", ha="center",
@@ -314,11 +379,12 @@ def fig1(plt, out, log):
     for i, n in enumerate(names):
         if n in notes:
             ax.annotate(notes[n][0], (i, m[i]), xytext=(8, notes[n][1]),
-                        textcoords="offset points", fontsize=7.5, va="center", color=C_GREY)
+                        textcoords="offset points", fontsize=8, va="center", color=C_GREY)
     for n, (mm, s) in zip(names, zip(m, sd)):
         log(f"  {n}: offset {mm:+.2f} s, sd {s:.2f}")
-    ax.text(0.98, 0.03, "other 10: near-constant offset, sd < 0.8 s",
-            transform=ax.transAxes, ha="right", fontsize=7.5, color=C_GREY)
+    # two lines keep this clear of the -10^3 tick label at the left of the axes
+    ax.text(0.98, 0.04, "other 10: near-constant offset,\nsd < 0.8 s",
+            transform=ax.transAxes, ha="right", va="bottom", fontsize=8, color=C_GREY)
 
     ax = fig.add_subplot(gs[1, 1])
     letter(ax, "C")
@@ -331,8 +397,8 @@ def fig1(plt, out, log):
             bn = max(new[proto].values()) * 100
             ax.bar(x - 0.18, bo, 0.36, color=col, alpha=0.35)
             ax.bar(x + 0.18, bn, 0.36, color=col)
-            ax.text(x + 0.18, bn + 1, f"{bn:.1f}", ha="center", fontsize=7.5)
-            ax.text(x - 0.18, bo + 1, f"{bo:.1f}", ha="center", fontsize=7.5, color=C_GREY)
+            ax.text(x + 0.18, bn + 1, f"{bn:.1f}", ha="center", fontsize=8)
+            ax.text(x - 0.18, bo + 1, f"{bo:.1f}", ha="center", fontsize=8, color=C_GREY)
             ax.plot([x - 0.4, x + 0.4], [chance, chance], color="k", ls="--", lw=0.8)
             labels.append(f"{task.split(',')[0]}\n{'within' if proto == 'within' else 'LOSO'}")
             log(f"  {task} {proto}: best model misaligned {bo:.2f}% -> corrected {bn:.2f}%")
@@ -340,7 +406,7 @@ def fig1(plt, out, log):
     ax.set_xticks(range(x))
     ax.set_xticklabels(labels, fontsize=8)
     ax.set_ylabel("accuracy (%), best of 4 models")
-    ax.set_title("Before (pale) and after (solid) correction")
+    ax.set_title("Before (pale) and after (solid)\ncorrection", fontsize=8.5)
     fig.tight_layout()
     save(fig, out, "fig2_onset_correction", log)
 
@@ -375,19 +441,25 @@ def fig2(plt, out, log):
                     f"{'  (best)' if r['best'] else ''}")
         ax.axhline(chance, color="k", ls="--", lw=0.8)
         ax.axhline(ref, color=C_NING, ls=":", lw=1)
-        ax.text(len(models) - 0.5, ref + 1, f"Ning et al. within ({ref}%)", ha="right",
-                fontsize=8)
         ax.set_xticks(range(len(models)))
         ax.set_xticklabels([m.split(" (")[0].replace("Random Forest", "RF")
                             .replace("Logistic", "LR") for m in models])
         ax.set_ylabel("accuracy (%)")
-        ax.set_title(f"{'3-class' if S['task'] == '3class' else '2-class (left vs right)'}, "
-                     f"correct trials, 12 subjects")
+        # stacked, so the wider 2-class title stays inside its own panel. The two
+        # reference values are named here rather than beside their lines: a line spans
+        # the panel, so any label on it lands on a marker in one task or the other.
+        ax.set_title(f"{'3-class' if S['task'] == '3class' else '2-class (left vs right)'}\n"
+                     f"correct trials, 12 subjects\n"
+                     f"chance {chance:.1f}%, Ning et al. within {ref}%", fontsize=8.5)
     axes[0].scatter([], [], color=C_WITHIN, label="within-subject")
     axes[0].scatter([], [], color=C_LOSO, label="subject-independent (LOSO)")
+    axes[0].plot([], [], color="k", ls="--", lw=0.8, label="chance")
+    axes[0].plot([], [], color=C_NING, ls=":", lw=1, label="Ning et al. within")
     fig.tight_layout()
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=2,
-               frameon=False, bbox_to_anchor=(0.5, -0.04))
+    # one row: with the two reference lines added, ncol=2 wraps onto the tick labels
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=4,
+               frameon=False, bbox_to_anchor=(0.5, -0.04), columnspacing=1.4,
+               handletextpad=0.6)
     save(fig, out, "fig3_headline", log)
 
 
@@ -401,7 +473,9 @@ def fig3(plt, out, log):
     N = json.load(open(p))
     ci = json.load(open(q))
     from bootstrap_ci import bca
-    fig, axes = plt.subplots(1, 3, figsize=(9.0, 3.6), gridspec_kw={"width_ratios": [1.3, 1, 1]})
+    # fit() prints this at 153 mm, so the three panels are 51 mm wide each: the canvas is
+    # made taller instead, to give the stacked titles room the panels cannot give sideways
+    fig, axes = plt.subplots(1, 3, figsize=(9.0, 5.0), gridspec_kw={"width_ratios": [1.3, 1, 1]})
     ax = axes[0]
     letter(ax, "A")
     schemes = ["transductive", "prefix", "causal", "none"]
@@ -418,13 +492,15 @@ def fig3(plt, out, log):
     ax.axhline(50, color="k", ls="--", lw=0.7)
     ax.set_xticks(range(4))
     ax.set_xticklabels(["all\n(transd.)", "first\n20", "past\n(causal)", "none"], fontsize=8)
-    ax.set_xlabel("trials used to normalise the new person")
+    ax.set_xlabel("trials used to normalise\nthe new person")
     ax.set_ylabel("subject-independent accuracy (%)")
-    ax.set_title("New-subject normalisation\n(circles 3-class, squares 2-class)")
+    # the marker key on its own line: on one line it reached across into panel (b)
+    ax.set_title("New-subject normalisation\n(circles 3-class,\nsquares 2-class)",
+                 fontsize=8.5)
 
     for ax, task, col, lab in ((axes[1], "3class", 1, "B"), (axes[2], "lateral", 0, "C")):
         letter(ax, lab)
-        ax.texts[-1].set_position((-0.3, 1.14))
+        ax.texts[-1].set_position((-0.34, 1.02))   # left of the ticks, clear of the title
         inc = sorted(k for k in compare_ning.NING if k not in compare_ning.NING_EXCLUDED)
         theirs = np.array([compare_ning.NING[k][col] for k in inc], float)
         S = next(s for s in ci if s["task"] == task)
@@ -441,11 +517,11 @@ def fig3(plt, out, log):
         ax.set_xlim(lo, 100)
         ax.set_ylim(lo, 100)
         ax.set_xlabel("Ning et al. 2024 (%)")
-        ax.set_ylabel("ours, same subjects and classifier (%)")
-        ax.set_title(f"{'3-class' if task == '3class' else '2-class'}: ours {ours.mean():.1f}% "
-                     f"vs {theirs.mean():.1f}%", pad=16)
-        ax.text(0.55, 1.02, f"rho {rho:+.2f}, p {pr:.3f}; Wilcoxon p {w:.2f}",
-                transform=ax.transAxes, ha="center", fontsize=7.5)
+        # short stacked lines: one long title would run into the neighbouring panel
+        ax.set_title(f"{'3-class' if task == '3class' else '2-class'}\n"
+                     f"ours {ours.mean():.1f}%, theirs {theirs.mean():.1f}%\n"
+                     f"rho {rho:+.2f}, p {pr:.3f}\nWilcoxon p {w:.2f}",
+                     fontsize=8.5, pad=4)
         ax.set_ylabel("ours, same subjects (%)")
         log(f"  Ning {task}: ours {ours.mean():.2f} vs {theirs.mean():.2f}; rho {rho:+.3f} "
             f"p {pr:.4f}; Wilcoxon p {w:.4f}")
@@ -470,7 +546,26 @@ CAL_SHOW = {
     "deep_finetune": ("HemoNet fine-tuned (normalised as upper bound)", "#2a9d5c", "d-", 0.0)}
 
 
-def _cal_curves(ax, rows, log, tag=""):
+def _cal_pvals(path, log, tag=""):
+    """P-values for the paper's calibration contrast, pooling plus causal normalisation
+    against the new person's k trials alone (calnorm - within_lr), read from the last
+    paired-comparison block of the calibration-curve log. Only the k the analysis tested
+    are in there. Wilcoxon signed-rank, two-sided, not corrected across k.
+    """
+    txt = io.open(path, encoding="utf-8", errors="replace").read()
+    block = txt.split("paired comparisons on the headline subjects")[-1]
+    out = {}
+    for line in block.splitlines():
+        a = re.match(r"\s*k=\s*(\d+):", line)
+        b = re.search(r"calnorm - within_lr\s*=\s*[-+][\d.]+ pp \(p = ([\d.]+)\)", line)
+        if a and b:
+            out[int(a.group(1))] = float(b.group(1))
+    log(f"  {tag}calnorm - within_lr (Wilcoxon, two-sided, uncorrected over k): "
+        + ", ".join(f"k={a} p={b:.4f}" for a, b in sorted(out.items())))
+    return out
+
+
+def _cal_curves(ax, rows, log, tag="", pvals=None):
     n = None
     for meth, (lab, col, st, alpha) in CAL_SHOW.items():
         pts = sorted((r["k"], r["mean"], r["lo"], r["hi"], r["n"]) for r in rows
@@ -485,16 +580,27 @@ def _cal_curves(ax, rows, log, tag=""):
         if alpha:
             ax.fill_between(k, lo * 100, hi * 100, color=col, alpha=alpha, lw=0)
         log(f"  {tag}{meth}: " + ", ".join(f"k={a} {b * 100:.1f}" for a, b in zip(k, mu)))
+    if pvals:
+        # mark the k at which pooling plus causal normalisation beats the k trials alone,
+        # above the top of that series' interval so the star clears the band
+        hi = {r["k"]: r["hi"] for r in rows if r["method"] == "pooled_calnorm"}
+        mk = [a for a, b in sorted(pvals.items()) if b < 0.05 and a in hi and a <= 30]
+        for i, a in enumerate(mk):
+            ax.plot(a, hi[a] * 100 + 1.0, "*", color="k", ms=6.5, clip_on=False,
+                    label="$p < 0.05$ against the $k$ trials alone" if i == 0 else None)
+        log(f"  {tag}significant k marked: {', '.join(map(str, mk)) or 'none'} "
+            f"(k tested: {', '.join(str(a) for a in sorted(pvals))})")
     return n
 
 
 def fig4(plt, out, log):
     log("Fig 4  calibration curve")
     p = layout.result(V2, "calibration_curve", ".json", "3class", part="summary")
-    src(log, p)
+    pl = layout.result(V2, "calibration_curve", ".log", "3class")
+    src(log, p, pl)
     rows = json.load(open(p))
     fig, ax = plt.subplots(figsize=(4.8, 4.4))
-    _cal_curves(ax, rows, log)
+    _cal_curves(ax, rows, log, pvals=_cal_pvals(pl, log))
     ax.set_ylim(bottom=31)
     ax.axhline(100 / 3, color="k", ls="--", lw=0.8)
     ax.set_xlabel("labelled calibration trials from the new subject (k)")
@@ -502,7 +608,7 @@ def fig4(plt, out, log):
     ax.set_title("Calibration curve\n(11 subjects, 20 draws, 95% subject bootstrap)")
     ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=1)
     fig.tight_layout()
-    save(fig, out, "fig5_calibration", log)
+    save(fig, out, "fig5_calibration", log, frac=0.75)   # included at 0.75\textwidth
 
 
 # ------------------------------------------------------------------------ Fig 5
@@ -532,9 +638,11 @@ def fig5(plt, out, log):
     ax.text(CUE_LEAD + 0.1, ax.get_ylim()[1] * 0.97, "movie", fontsize=8, va="top")
     ax.set_xlabel("window centre, time from cue onset (s); 2 s windows")
     ax.set_ylabel("accuracy (%), 3-class")
-    ax.set_title(f"Time-resolved decoding (within-subject shrinkage LDA, all trials): "
-                 f"peak {mu.max():.1f}% at {t[mu.argmax()]:+.1f} s")
-    ax.legend(frameon=False, loc="upper right", bbox_to_anchor=(1.0, 0.42))
+    ax.set_title(f"Time-resolved decoding (within-subject shrinkage LDA, all trials)\n"
+                 f"peak {mu.max():.1f}% at {t[mu.argmax()]:+.1f} s", fontsize=8.5)
+    # opaque, because the threshold line it names runs straight through the legend text
+    ax.legend(loc="upper right", bbox_to_anchor=(1.0, 0.45), fontsize=8, frameon=True,
+              facecolor="white", edgecolor="none", framealpha=0.9)
     log(f"  time-resolved: peak {mu.max():.2f}% at {t[mu.argmax()]:+.2f} s; pre-cue mean "
         f"{mu[t < 0].mean():.2f}%; threshold {thr:.2f}%")
 
@@ -545,7 +653,8 @@ def fig5(plt, out, log):
     x = np.arange(len(regs))
     for j, (proto, col) in enumerate((("within", C_WITHIN), ("loso", C_LOSO))):
         v = [np.mean(R[r][f"alone|{proto}"]) * 100 for r in regs]
-        ax.bar(x + (j - 0.5) * 0.38, v, 0.38, color=col,
+        ax.bar(x + (j - 0.5) * 0.38, v, 0.38, color=col, hatch="" if j == 0 else "///",
+               edgecolor="white", lw=0,
                label=f"{'within' if proto == 'within' else 'LOSO'}, region alone")
         ax.axhline(np.mean(R["all"][proto]) * 100, color=col, ls="-", lw=0.8)
         log(f"  region alone {proto}: " + ", ".join(f"{r} {a:.1f}" for r, a in zip(regs, v)))
@@ -553,9 +662,10 @@ def fig5(plt, out, log):
     ax.set_xticks(x)
     ax.set_xticklabels(regs)
     ax.set_ylabel("accuracy (%)")
-    ax.set_ylim(0, 75)
-    ax.set_title("One region at a time (lines: all 28 channels)")
-    ax.legend(frameon=False, loc="upper center", fontsize=7.5, ncol=2)
+    ax.set_ylim(0, 92)                             # headroom for the legend
+    ax.set_title("One region at a time\n(lines: all 28 channels)", fontsize=8.5)
+    # one column: side by side the two entries are wider than this half-width panel
+    ax.legend(loc="upper center", fontsize=8, ncol=1, frameon=False)
 
     ax = fig.add_subplot(gs[1, 1])
     letter(ax, "C")
@@ -563,15 +673,19 @@ def fig5(plt, out, log):
     im = ax.imshow(G, aspect="auto", cmap="viridis")
     bins = ["0-2", "2-4", "4-6", "6-8", "8-10", "10-12"]
     ax.set_xticks(range(12))
-    ax.set_xticklabels(bins * 2, fontsize=7.5, rotation=90)
+    ax.set_xticklabels(bins * 2, fontsize=8, rotation=90)
     ax.set_yticks(range(len(regs)))
     ax.set_yticklabels(regs)
     ax.axvline(5.5, color="w", lw=1.5)
     ax.text(2.5, -0.8, "HbO", ha="center", fontsize=8)
     ax.text(8.5, -0.8, "HbR", ha="center", fontsize=8)
     ax.set_xlabel("time bin from cue onset (s)")
-    ax.set_title("|Activation pattern| (Haufe), pooled model", pad=22)
-    fig.colorbar(im, ax=ax, shrink=0.8)
+    ax.set_title("|Activation pattern| (Haufe)\npooled model", fontsize=8.5, pad=18)
+    cb = fig.colorbar(im, ax=ax, shrink=0.8)
+    # m6: the scale is dimensionless (features are z-scored per subject) and unsigned
+    # (|A| averaged over the three one-vs-rest weight vectors), so say both on the bar
+    cb.set_label("mean $|$pattern$|$, unsigned (a.u.)", fontsize=8)
+    cb.ax.tick_params(labelsize=7)
     fig.tight_layout()
     save(fig, out, "fig6_physiology", log)
 
@@ -593,6 +707,7 @@ def figS1(plt, out, log):
     fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.3))
     for ax, proto, lab in zip(axes, ("within", "loso"), ("A", "B")):
         letter(ax, lab)
+        ax.texts[-1].set_position((-0.14, 1.20))   # beside the first title line, not the second
         names = list(deep[proto]) + [r["model"] for r in S["rows"] if r["protocol"] == proto]
         vals = [deep[proto][n][0] for n in deep[proto]] + \
                [r["mean"] * 100 for r in S["rows"] if r["protocol"] == proto]
@@ -627,12 +742,14 @@ def fig6(plt, out, log):
     sources = {"ds004830": (CI_DS004830, NORM_DS004830),
                "ds007738": (CI_DS007738, NORM_DS007738)}
     pc = layout.result(OVERT, "calibration_curve", ".json", "lateral", part="summary")
+    pcl = layout.result(OVERT, "calibration_curve", ".log", "lateral")
     pe = layout.result("ds007738", "control_eye_movement", ".json")
-    src(log, *[p for v in sources.values() for p in v], pc, pe)
+    src(log, *[p for v in sources.values() for p in v], pc, pcl, pe)
     from bootstrap_ci import bca
     rng = np.random.default_rng(0)
-    fig = plt.figure(figsize=(7.2, 7.4))
-    gs = fig.add_gridspec(2, 2, hspace=0.75, wspace=0.3)
+    fig = plt.figure(figsize=(7.2, 8.1))
+    # the gap carries panel (b)'s four-entry legend as well as two rows of labels
+    gs = fig.add_gridspec(2, 2, hspace=1.05, wspace=0.3)
     axes = [fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, :])]
     plt.rcParams["hatch.linewidth"] = 0.6
 
@@ -664,7 +781,7 @@ def fig6(plt, out, log):
     ax.axhline(50, color="k", ls="--", lw=0.7)
     ax.set_xticks(range(3))
     ax.set_xticklabels(["within\nsubject", "LOSO\ntransd.", "LOSO\ncausal"], fontsize=8)
-    ax.set_ylim(20, 105)
+    ax.set_ylim(0, 105)                            # bars read from zero, not from 20%
     ax.set_ylabel("left vs right accuracy (%)")
     ax.set_title("Replication on a second dataset")
     ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), fontsize=8, ncol=1)
@@ -673,12 +790,15 @@ def fig6(plt, out, log):
     ax = axes[1]
     letter(ax, "B")
     rows = json.load(open(pc))
-    n = _cal_curves(ax, rows, log, tag="calibration ")
+    n = _cal_curves(ax, rows, log, tag="calibration ",
+                    pvals=_cal_pvals(pcl, log, tag="calibration "))
     ax.axhline(50, color="k", ls="--", lw=0.8)
-    ax.set_xlabel("labelled calibration trials from the new subject (k)")
+    # two lines: across a half-width panel this label hangs under its neighbour
+    ax.set_xlabel("labelled calibration trials\nfrom the new subject (k)")
     ax.set_ylabel("accuracy (%), 2-class")
-    ax.set_title(f"ds007738 calibration curve ({n} subjects)")
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), fontsize=8)
+    ax.set_title(f"ds007738 calibration curve\n({n} subjects)", fontsize=8.5)
+    # below the second line of the xlabel, which the default -0.2 ran straight through
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.38), fontsize=8)
 
     # C: eye-movement control, causal normalisation
     ax = axes[2]
@@ -718,22 +838,15 @@ def fig6(plt, out, log):
     ax.axhline(50, color="k", ls="--", lw=0.7)
     ax.set_xticks(ticks)
     ax.set_xticklabels(labs, fontsize=8)
-    ax.set_ylim(20, 105)
+    ax.set_ylim(0, 105)                            # bars read from zero, not from 20%
     ax.set_ylabel("left vs right accuracy (%)")
     ax.set_title(f"Eye-movement control (n = {len(E['LOSO eye'])}, causal)")
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.13), fontsize=8, ncol=3)
+    # below the two-line "eye-trained transfer" tick label, not across it
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.21), fontsize=8,
+              ncol=3)
     for a_, x_ in zip(axes, (-0.2, -0.2, -0.085)):   # keep the panel letter clear of the title
         a_.texts[0].set_position((x_, 1.06))
     save(fig, out, "fig7_ds007738", log)
-
-
-PD = lambda part: layout.result(V2, "plot_diagnostics", ".png", part=part)
-COPIES = {"figS1_montage.png": layout.result("ds004830", "check_montage", ".png"),
-          "figS2_stg_channels.png": PD("channels_28_vs_30"),
-          "figS3_onset_anchor.png": layout.result(V2, "check_onset_anchor", ".png"),
-          "figS4_ning_pipeline.png": PD("ning"),
-          "figS5_protocol_ablation.png": PD("ablation"),
-          "figS6_roi_features.png": PD("roi_features")}
 
 
 def main():
@@ -747,10 +860,8 @@ def main():
     for f in (fig_design, fig1, fig2, fig3, fig4, fig5, fig6, figS1):
         f(plt, args.out, log)
         plt.close("all")
-    log("supplementary figures copied from plots/ (each made by its own script):")
-    for dst, s in COPIES.items():
-        shutil.copyfile(s, os.path.join(args.out, dst))
-        log(f"  {dst} <- {layout.rel(s)}")
+    log("figures S1-S6 are not written here: run supp_figures.py, which draws them in this\n"
+        "same style at 300 dpi and writes supp_figures.log beside this log.")
 
 
 if __name__ == "__main__":

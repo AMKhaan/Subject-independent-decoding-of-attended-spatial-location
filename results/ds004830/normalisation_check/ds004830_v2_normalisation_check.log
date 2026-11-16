@@ -98,3 +98,232 @@ wrote diagnostics/normalisation.log, .png, .json
     deep lateral causal seed 4: 53.28%  (7 s, cuda)
   HemoNet causal         54.75 +/- 1.08 (sd over 5 seeds)
 wrote diagnostics/normalisation.log, .png, .json
+
+##### normalisation_check.py  2026-11-16 19:07  data=D:\fnirs_project_2026-09-20\Extra\Extra\derived\ds004830\v2  warm-up W=20 trials  primary=causal  deep=False
+
+=== 3class  chance 33.3%  test trials (correct, after the first 20): 720, same for every scheme ===
+  model                           transductive                  prefix                  causal                    none
+  Logistic (L2)             42.38 [36.6, 48.5]      39.59 [34.1, 46.4]      39.02 [33.3, 45.8]      38.43 [34.2, 43.0]
+  LDA (Ledoit-Wolf)         42.24 [36.7, 47.1]      38.91 [33.1, 45.4]      40.06 [34.1, 46.4]      39.60 [36.2, 44.7]
+  Logistic (L2)        prefix   - transductive =  -2.80 pp  (Wilcoxon p = 0.1748)
+  Logistic (L2)        causal   - transductive =  -3.37 pp  (Wilcoxon p = 0.0273)
+  Logistic (L2)        none     - transductive =  -3.95 pp  (Wilcoxon p = 0.1514)
+  LDA (Ledoit-Wolf)    prefix   - transductive =  -3.33 pp  (Wilcoxon p = 0.3613)
+  LDA (Ledoit-Wolf)    causal   - transductive =  -2.18 pp  (Wilcoxon p = 0.3223)
+  LDA (Ledoit-Wolf)    none     - transductive =  -2.64 pp  (Wilcoxon p = 0.4922)
+    permutations 208/1000
+    permutations 216/1000
+    permutations 224/1000
+    permutations 232/1000
+    permutations 240/1000
+    permutations 248/1000
+    permutations 256/1000
+    permutations 264/1000
+    permutations 272/1000
+    permutations 280/1000
+    permutations 288/1000
+    permutations 296/1000
+    permutations 304/1000
+    permutations 312/1000
+    permutations 320/1000
+    permutations 328/1000
+    permutations 336/1000
+    permutations 344/1000
+    permutations 352/1000
+    permutations 360/1000
+    permutations 368/1000
+    permutations 376/1000
+    permutations 384/1000
+    permutations 392/1000
+    permutations 400/1000
+    permutations 408/1000
+    permutations 416/1000
+    permutations 424/1000
+    permutations 432/1000
+    permutations 440/1000
+    permutations 448/1000
+    permutations 456/1000
+    permutations 464/1000
+    permutations 472/1000
+    permutations 480/1000
+    permutations 488/1000
+    permutations 496/1000
+    permutations 504/1000
+    permutations 512/1000
+    permutations 520/1000
+    permutations 528/1000
+    permutations 536/1000
+    permutations 544/1000
+    permutations 552/1000
+    permutations 560/1000
+    permutations 568/1000
+    permutations 576/1000
+    permutations 584/1000
+    permutations 592/1000
+    permutations 600/1000
+    permutations 608/1000
+    permutations 616/1000
+    permutations 624/1000
+    permutations 632/1000
+    permutations 640/1000
+    permutations 648/1000
+    permutations 656/1000
+    permutations 664/1000
+    permutations 672/1000
+    permutations 680/1000
+    permutations 688/1000
+    permutations 696/1000
+    permutations 704/1000
+    permutations 712/1000
+    permutations 720/1000
+    permutations 728/1000
+    permutations 736/1000
+    permutations 744/1000
+    permutations 752/1000
+    permutations 760/1000
+    permutations 768/1000
+    permutations 776/1000
+    permutations 784/1000
+    permutations 792/1000
+    permutations 800/1000
+    permutations 808/1000
+    permutations 816/1000
+    permutations 824/1000
+    permutations 832/1000
+    permutations 840/1000
+    permutations 848/1000
+    permutations 856/1000
+    permutations 864/1000
+    permutations 872/1000
+    permutations 880/1000
+    permutations 888/1000
+    permutations 896/1000
+    permutations 904/1000
+    permutations 912/1000
+    permutations 920/1000
+    permutations 928/1000
+    permutations 936/1000
+    permutations 944/1000
+    permutations 952/1000
+    permutations 960/1000
+    permutations 968/1000
+    permutations 976/1000
+    permutations 984/1000
+    permutations 992/1000
+    permutations 1000/1000
+  permutation, causal / logistic: observed 39.02%, null mean 33.23%, 95th 36.57%, p = 0.0020
+  causal / logistic, per subject: sub-08 54.5%*, sub-12 37.7%, sub-13 29.0%, sub-14 25.4%, sub-15 42.3%, sub-16 49.3%, sub-19 29.0%, sub-21 39.3%, sub-22 44.4%, sub-23 32.8%, sub-24 60.3%*, sub-25 24.2%   -> 2/12 significant after Holm
+
+=== lateral  chance 50.0%  test trials (correct, after the first 20): 455, same for every scheme ===
+  model                           transductive                  prefix                  causal                    none
+  Logistic (L2)             60.84 [51.6, 68.9]      54.71 [45.5, 63.2]      58.61 [48.8, 67.4]      53.95 [48.3, 60.6]
+  LDA (Ledoit-Wolf)         60.38 [51.2, 68.0]      56.19 [45.9, 64.4]      58.56 [49.1, 66.1]      51.70 [47.1, 56.8]
+  Logistic (L2)        prefix   - transductive =  -6.13 pp  (Wilcoxon p = 0.0195)
+  Logistic (L2)        causal   - transductive =  -2.23 pp  (Wilcoxon p = 0.4575)
+  Logistic (L2)        none     - transductive =  -6.88 pp  (Wilcoxon p = 0.1309)
+  LDA (Ledoit-Wolf)    prefix   - transductive =  -4.19 pp  (Wilcoxon p = 0.0771)
+  LDA (Ledoit-Wolf)    causal   - transductive =  -1.82 pp  (Wilcoxon p = 0.1982)
+  LDA (Ledoit-Wolf)    none     - transductive =  -8.68 pp  (Wilcoxon p = 0.0420)
+    permutations 208/1000
+    permutations 216/1000
+    permutations 224/1000
+    permutations 232/1000
+    permutations 240/1000
+    permutations 248/1000
+    permutations 256/1000
+    permutations 264/1000
+    permutations 272/1000
+    permutations 280/1000
+    permutations 288/1000
+    permutations 296/1000
+    permutations 304/1000
+    permutations 312/1000
+    permutations 320/1000
+    permutations 328/1000
+    permutations 336/1000
+    permutations 344/1000
+    permutations 352/1000
+    permutations 360/1000
+    permutations 368/1000
+    permutations 376/1000
+    permutations 384/1000
+    permutations 392/1000
+    permutations 400/1000
+    permutations 408/1000
+    permutations 416/1000
+    permutations 424/1000
+    permutations 432/1000
+    permutations 440/1000
+    permutations 448/1000
+    permutations 456/1000
+    permutations 464/1000
+    permutations 472/1000
+    permutations 480/1000
+    permutations 488/1000
+    permutations 496/1000
+    permutations 504/1000
+    permutations 512/1000
+    permutations 520/1000
+    permutations 528/1000
+    permutations 536/1000
+    permutations 544/1000
+    permutations 552/1000
+    permutations 560/1000
+    permutations 568/1000
+    permutations 576/1000
+    permutations 584/1000
+    permutations 592/1000
+    permutations 600/1000
+    permutations 608/1000
+    permutations 616/1000
+    permutations 624/1000
+    permutations 632/1000
+    permutations 640/1000
+    permutations 648/1000
+    permutations 656/1000
+    permutations 664/1000
+    permutations 672/1000
+    permutations 680/1000
+    permutations 688/1000
+    permutations 696/1000
+    permutations 704/1000
+    permutations 712/1000
+    permutations 720/1000
+    permutations 728/1000
+    permutations 736/1000
+    permutations 744/1000
+    permutations 752/1000
+    permutations 760/1000
+    permutations 768/1000
+    permutations 776/1000
+    permutations 784/1000
+    permutations 792/1000
+    permutations 800/1000
+    permutations 808/1000
+    permutations 816/1000
+    permutations 824/1000
+    permutations 832/1000
+    permutations 840/1000
+    permutations 848/1000
+    permutations 856/1000
+    permutations 864/1000
+    permutations 872/1000
+    permutations 880/1000
+    permutations 888/1000
+    permutations 896/1000
+    permutations 904/1000
+    permutations 912/1000
+    permutations 920/1000
+    permutations 928/1000
+    permutations 936/1000
+    permutations 944/1000
+    permutations 952/1000
+    permutations 960/1000
+    permutations 968/1000
+    permutations 976/1000
+    permutations 984/1000
+    permutations 992/1000
+    permutations 1000/1000
+  permutation, causal / logistic: observed 58.61%, null mean 50.01%, 95th 54.59%, p = 0.0050
+  causal / logistic, per subject: sub-08 81.0%*, sub-12 53.3%, sub-13 48.9%, sub-14 37.8%, sub-15 59.4%, sub-16 72.1%*, sub-19 26.7%, sub-21 61.8%, sub-22 81.8%*, sub-23 52.8%, sub-24 77.8%*, sub-25 50.0%   -> 4/12 significant after Holm
+wrote results/ds004830/normalisation_check/ds004830_v2_normalisation_check.log, plots/ds004830/normalisation_check/ds004830_v2_normalisation_check.png, results/ds004830/normalisation_check/ds004830_v2_normalisation_check.json

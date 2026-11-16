@@ -49,4 +49,4 @@ which event do the official v2.0.0 onsets mark?
    Test 2's early peak is then a fast response to the cue itself, not a response to
    an earlier event; test 2 alone was misread as favouring the movie.
 
-wrote diagnostics/onset-anchor.log, onset-anchor.png
+wrote results/ds004830/check_onset_anchor/ds004830_v2_check_onset_anchor.log, plots/ds004830/check_onset_anchor/ds004830_v2_check_onset_anchor.png

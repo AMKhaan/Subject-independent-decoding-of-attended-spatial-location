@@ -306,10 +306,10 @@ def main():
             done = ck.setdefault(pk, {})
             todo = [k for k in range(args.perms) if str(k) not in done]
             for s0 in range(0, len(todo), args.jobs):
-                res = Parallel(n_jobs=args.jobs)(
+                chunk = Parallel(n_jobs=args.jobs)(
                     delayed(one_perm)(subs, W, k, MODELS["Logistic (L2)"])
                     for k in todo[s0:s0 + args.jobs])
-                for k, v in res:
+                for k, v in chunk:
                     done[str(k)] = v
                 save_json(ck_path, ck)
                 log(f"    permutations {len(done)}/{args.perms}")
